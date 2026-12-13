@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Result</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: #eef2f7;
+    color: #1f2937;
+  }
+  .container { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+  header { text-align: center; margin-bottom: 20px; }
+  header h1 { margin: 0; font-size: 1.6rem; color: #0f3d6e; }
+  header p { margin: 6px 0 0; color: #4b5563; }
+  .card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    margin-bottom: 20px;
+  }
+  label { display: block; font-weight: 600; margin-bottom: 12px; }
+  input {
+    display: block; width: 100%; margin-top: 6px;
+    padding: 12px; font-size: 1rem;
+    border: 1px solid #cbd5e1; border-radius: 8px;
+  }
+  input:focus { outline: 2px solid #2563eb; border-color: #2563eb; }
+  button {
+    width: 100%; padding: 12px; font-size: 1rem; font-weight: 600;
+    background: #0f3d6e; color: #fff; border: none; border-radius: 8px; cursor: pointer;
+  }
+  button:hover { background: #164f8c; }
+  .message { color: #b91c1c; margin: 12px 0 0; min-height: 1.2em; }
+  .hidden { display: none; }
+  .info { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin-bottom: 16px; }
+  .info b { color: #4b5563; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+  th, td { padding: 10px 8px; border-bottom: 1px solid #e5e7eb; text-align: left; }
+  th { background: #f1f5f9; font-size: 0.9rem; }
+  td.num, th.num { text-align: center; }
+  .fail { color: #b91c1c; font-weight: 600; }
+  .summary { display: flex; gap: 12px; flex-wrap: wrap; }
+  .box { flex: 1; min-width: 120px; background: #f8fafc; border-radius: 8px; padding: 12px; text-align: center; }
+  .box span { display: block; font-size: 0.85rem; color: #6b7280; }
+  .box strong { font-size: 1.3rem; }
+  .passed { color: #15803d; }
+  .failed { color: #b91c1c; }
+  .print-btn { margin-top: 16px; background: #475569; }
+  @media print {
+    body { background: #fff; }
+    #searchForm, .print-btn { display: none; }
+    .card { box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1 id="schoolName"></h1>
+    <p id="examName"></p>
+  </header>
+
+  <form id="searchForm" class="card">
+    <label>Roll Number
+      <input id="roll" inputmode="numeric" autocomplete="off" required>
+    </label>
+    <label id="pinBox">PIN
+      <input id="pin" type="password" inputmode="numeric" autocomplete="off">
+    </label>
+    <button type="submit">Show Result</button>
+    <p id="message" class="message"></p>
+  </form>
+
+  <div id="result" class="card hidden"></div>
+
+</div>
+
+<script>
+/* =====================================================
+   EDIT ONLY THIS PART
+   ===================================================== */
+
+const SCHOOL_NAME = "Metropolitan University";
+const EXAM_NAME   = "Semester Final 2026";
+const PASS_MARK   = 40;
+
+/*
+  Put your students' results below.
+  - First line = column names. Keep "Roll" and "Name" first.
+  - "PIN" column is optional. If you keep it, students need roll + PIN.
+    If you delete the PIN column, roll number alone is enough.
+  - Every column after that is a subject. Add or remove subjects freely.
+  - You can copy rows straight from Excel and paste them here.
+*/
+const RESULTS = `
+Roll,Name,PIN,Bangla,English,Mathematics,Physics,Chemistry
+101,Rahim Uddin,1234,85,78,92,67,74
+102,Karima Akter,12345,81,64,58,69,67
+103,Tanvir Hasan,1777,45,52,38,49,55
+104,Nusrat Jahan,6363,90,88,95,91,87
+105,Sabbir Ahmed,2002,60,55,70,62,48
+`;
+
+/* =====================================================
+   DO NOT NEED TO CHANGE ANYTHING BELOW
+   ===================================================== */
+
+// Read the data
+const lines = RESULTS.trim().split("\n").map(l => l.split(/[,\t]/).map(c => c.trim()));
+const headers = lines[0];
+const pinCol = headers.findIndex(h => h.toLowerCase() === "pin");
+const subjectCols = headers.map((h, i) => i).filter(i => i >= 2 && i !== pinCol);
+const students = lines.slice(1).filter(row => row.length >= headers.length);
+
+// Show heading
+document.getElementById("schoolName").textContent = SCHOOL_NAME;
+document.getElementById("examName").textContent = EXAM_NAME;
+document.title = EXAM_NAME + " - Result";
+if (pinCol === -1) document.getElementById("pinBox").classList.add("hidden");
+
+// Bangladesh UGC grading
+function grade(m) {
+  if (m >= 80) return ["A+", 4.00];
+  if (m >= 75) return ["A",  3.75];
+  if (m >= 70) return ["A-", 3.50];
+  if (m >= 65) return ["B+", 3.25];
+  if (m >= 60) return ["B",  3.00];
+  if (m >= 55) return ["B-", 2.75];
+  if (m >= 50) return ["C+", 2.50];
+  if (m >= 45) return ["C",  2.25];
+  if (m >= 40) return ["D",  2.00];
+  return ["F", 0.00];
+}
+
+// Make text safe to put inside the page
+function safe(text) {
+  const d = document.createElement("div");
+  d.textContent = text;
+  return d.innerHTML;
+}
+
+// When the student clicks "Show Result"
+document.getElementById("searchForm").addEventListener("submit", function (e) {
+  e.preventDefault();
+  const roll = document.getElementById("roll").value.trim();
+  const pin = document.getElementById("pin").value.trim();
+  const msg = document.getElementById("message");
+  const box = document.getElementById("result");
+
+  const s = students.find(row =>
+    row[0] === roll && (pinCol === -1 || row[pinCol] === pin)
+  );
+
+  if (!s) {
+    msg.textContent = pinCol === -1
+      ? "No result found. Please check your roll number."
+      : "No result found. Please check your roll number and PIN.";
+    box.classList.add("hidden");
+    return;
+  }
+  msg.textContent = "";
+
+  let total = 0, points = 0, failed = false, rows = "";
+  subjectCols.forEach(i => {
+    const m = Number(s[i]);
+    const [g, p] = grade(m);
+    if (m < PASS_MARK) failed = true;
+    total += m;
+    points += p;
+    rows += `<tr>
+      <td>${safe(headers[i])}</td>
+      <td class="num">${m}</td>
+      <td class="num ${g === "F" ? "fail" : ""}">${g}</td>
+      <td class="num">${p.toFixed(2)}</td>
+    </tr>`;
+  });
+
+  const gpa = failed ? 0 : points / subjectCols.length;
+
+  box.innerHTML = `
+    <div class="info">
+      <b>Name:</b> <span>${safe(s[1])}</span>
+      <b>Roll:</b> <span>${safe(s[0])}</span>
+    </div>
+    <table>
+      <tr><th>Subject</th><th class="num">Marks</th><th class="num">Grade</th><th class="num">Point</th></tr>
+      ${rows}
+    </table>
+    <div class="summary">
+      <div class="box"><span>Total Marks</span><strong>${total} / ${subjectCols.length * 100}</strong></div>
+      <div class="box"><span>GPA</span><strong>${gpa.toFixed(2)}</strong></div>
+      <div class="box"><span>Result</span><strong class="${failed ? "failed" : "passed"}">${failed ? "FAILED" : "PASSED"}</strong></div>
+    </div>
+    <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+  `;
+  box.classList.remove("hidden");
+});
+</script>
+</body>
+</html>
